@@ -1,0 +1,13 @@
+# Generated
+__pycache__/
+*.pyc
+.DS_Store
+
+# Local-only (model files, ollama working dir, etc — not part of this repo)
+*.gguf
+ollama-models/
+gguf-staging/
+
+# Editor
+.vscode/
+.idea/

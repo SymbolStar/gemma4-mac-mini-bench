@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8" />
+<title>🦙 Gemma 4 Bench · Live</title>
+<style>
+  :root {
+    --bg: #0d1117; --card: #161b22; --border: #30363d;
+    --txt: #e6edf3; --muted: #7d8590; --accent: #58a6ff;
+    --green: #3fb950; --orange: #d29922; --red: #f85149;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px; background: var(--bg); color: var(--txt);
+         font: 14px -apple-system, "SF Pro Text", monospace; }
+  h1 { margin: 0 0 4px; font-size: 20px; }
+  .sub { color: var(--muted); font-size: 12px; margin-bottom: 18px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 14px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 14px; }
+  .card h2 { margin: 0 0 10px; font-size: 14px; color: var(--accent); text-transform: uppercase; letter-spacing: 1px; }
+  .row { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--border); }
+  .row:last-child { border-bottom: 0; }
+  .row .k { color: var(--muted); }
+  .row .v { color: var(--txt); font-variant-numeric: tabular-nums; }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; }
+  .pill.active { background: rgba(63,185,80,.2); color: var(--green); }
+  .pill.idle { background: rgba(125,133,144,.2); color: var(--muted); }
+  .pill.gone { background: rgba(248,81,73,.2); color: var(--red); }
+  pre { margin: 0; padding: 10px; background: #0d1117; border: 1px solid var(--border); border-radius: 4px;
+        font-size: 11px; white-space: pre-wrap; word-break: break-all; max-height: 260px; overflow: auto; color: #c9d1d9; }
+  .bar { background: #21262d; height: 6px; border-radius: 3px; overflow: hidden; margin-top: 4px; }
+  .bar > span { display: block; height: 100%; background: linear-gradient(90deg, #2ea043, #58a6ff); transition: width .4s ease; }
+  .ts { color: var(--muted); font-size: 11px; }
+  .err { color: var(--red); font-family: monospace; }
+  .hb { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--green); margin-right: 6px;
+        animation: pulse 1s ease-in-out infinite; vertical-align: middle; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.4;transform:scale(1.4)} }
+  .empty { color: var(--muted); font-style: italic; padding: 10px 0; }
+</style>
+</head>
+<body>
+<h1>🦙 Gemma 4 Bench <span class="hb"></span></h1>
+<div class="sub">Live dashboard · auto-refresh 2s · port 8766</div>
+
+<div class="grid">
+  <div class="card">
+    <h2>📦 Ollama loaded models</h2>
+    <div id="models"></div>
+  </div>
+  <div class="card">
+    <h2>⚡ llama-server processes</h2>
+    <div id="procs"></div>
+  </div>
+  <div class="card">
+    <h2>🧪 bench.py</h2>
+    <div id="bench"></div>
+  </div>
+  <div class="card" style="grid-column: 1 / -1;">
+    <h2>💬 直连 Ollama 聊天</h2>
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:8px;">
+      <select id="chat-model" style="background:#0d1117;color:var(--txt);border:1px solid var(--border);border-radius:4px;padding:5px 8px;font-size:12px;"></select>
+      <label style="font-size:12px;color:var(--muted);display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+        <input type="checkbox" id="chat-think" /> think (CoT)
+      </label>
+      <button id="chat-clear" style="margin-left:auto;background:transparent;border:1px solid var(--border);color:var(--muted);border-radius:4px;padding:4px 10px;font-size:11px;cursor:pointer;">清空</button>
+    </div>
+    <div id="chat-log" style="background:#0d1117;border:1px solid var(--border);border-radius:4px;padding:10px;height:340px;overflow-y:auto;font-size:13px;line-height:1.5;">
+      <div class="empty" style="color:var(--muted);font-style:italic;">选个模型，发一条消息试试 →</div>
+    </div>
+    <div style="display:flex;gap:6px;margin-top:8px;">
+      <textarea id="chat-input" rows="2" placeholder="Enter 发送 · Shift+Enter 换行" style="flex:1;background:#0d1117;color:var(--txt);border:1px solid var(--border);border-radius:4px;padding:8px;font-size:13px;font-family:inherit;resize:vertical;"></textarea>
+      <button id="chat-send" style="background:var(--accent);color:#0d1117;border:0;border-radius:4px;padding:0 18px;font-weight:600;cursor:pointer;">发送</button>
+    </div>
+    <div id="chat-stats" class="ts" style="margin-top:6px;min-height:14px;"></div>
+  </div>
+
+  <div class="card" style="grid-column: 1 / -1;">
+    <h2>🗣 多轮聊天（带上下文）</h2>
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:8px;">
+      <select id="cx-model" style="background:#0d1117;color:var(--txt);border:1px solid var(--border);border-radius:4px;padding:5px 8px;font-size:12px;"></select>
+      <label style="font-size:12px;color:var(--muted);display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+        <input type="checkbox" id="cx-think" /> think (CoT)
+      </label>
+      <span id="cx-turns" class="ts" style="margin-left:4px;">0 轮</span>
+      <button id="cx-reset" style="margin-left:auto;background:transparent;border:1px solid var(--border);color:var(--orange);border-radius:4px;padding:4px 10px;font-size:11px;cursor:pointer;">🧹 重置上下文</button>
+      <button id="cx-clear" style="background:transparent;border:1px solid var(--border);color:var(--muted);border-radius:4px;padding:4px 10px;font-size:11px;cursor:pointer;">清屏</button>
+    </div>
+    <div id="cx-log" style="background:#0d1117;border:1px solid var(--border);border-radius:4px;padding:10px;height:340px;overflow-y:auto;font-size:13px;line-height:1.5;">
+      <div class="empty" style="color:var(--muted);font-style:italic;">多轮模式 · 模型会记住上一轮说过什么</div>
+    </div>
+    <div style="display:flex;gap:6px;margin-top:8px;">
+      <textarea id="cx-input" rows="2" placeholder="Enter 发送 · Shift+Enter 换行" style="flex:1;background:#0d1117;color:var(--txt);border:1px solid var(--border);border-radius:4px;padding:8px;font-size:13px;font-family:inherit;resize:vertical;"></textarea>
+      <button id="cx-send" style="background:var(--accent);color:#0d1117;border:0;border-radius:4px;padding:0 18px;font-weight:600;cursor:pointer;">发送</button>
+    </div>
+    <div id="cx-stats" class="ts" style="margin-top:6px;min-height:14px;"></div>
+  </div>
+
+  <div class="card" style="grid-column: 1 / -1;">
+    <h2>📋 bench 输出 <span id="files-meta" class="ts"></span></h2>
+    <pre id="files-tail" style="max-height: 420px; min-height: 120px;">等待 bench 写入 progress.log / results.json …</pre>
+  </div>
+</div>
+
+<script>
+function fmtGb(b){ return (b/1e9).toFixed(2) + ' GB'; }
+function fmtAgo(ts){
+  const s = Math.max(0, Math.floor(Date.now()/1000 - ts));
+  if (s < 60) return s + 's ago';
+  return Math.floor(s/60) + 'm ' + (s%60) + 's ago';
+}
+async function tick(){
+  let snap;
+  try { snap = await fetch('/api/snapshot').then(r=>r.json()); }
+  catch(e) { document.getElementById('models').innerHTML='<span class="err">'+e+'</span>'; return; }
+
+  // models
+  const m = snap.ollama.models || [];
+  if (m.length === 0) {
+    document.getElementById('models').innerHTML = '<div class="empty">no models loaded</div>';
+  } else {
+    document.getElementById('models').innerHTML = m.map(x => {
+      const expSec = (new Date(x.expires_at).getTime() - Date.now()) / 1000;
+      const status = expSec > 240 ? 'active' : (expSec > 0 ? 'idle' : 'gone');
+      return `<div class="row"><span class="k">${x.name}</span>
+        <span class="v"><span class="pill ${status}">${status}</span> ${fmtGb(x.size_vram)} · TTL ${Math.max(0,Math.floor(expSec))}s</span></div>
+        <div class="row"><span class="k">params / quant / ctx</span>
+        <span class="v">${x.details.parameter_size} · ${x.details.quantization_level} · ${x.context_length}</span></div>`;
+    }).join('');
+  }
+
+  // llama procs
+  const lp = snap.llama_procs || [];
+  if (lp.length === 0) {
+    document.getElementById('procs').innerHTML = '<div class="empty">no llama-server running</div>';
+  } else {
+    document.getElementById('procs').innerHTML = lp.map(p => {
+      const cpuPct = Math.min(100, p.pcpu);
+      const busy = p.pcpu > 30 ? 'active' : 'idle';
+      return `<div class="row"><span class="k">pid ${p.pid} · ${p.etime}</span>
+        <span class="v"><span class="pill ${busy}">${busy}</span> ${p.pcpu.toFixed(1)}% CPU · ${p.rss_gb.toFixed(2)} GB</span></div>
+        <div class="bar"><span style="width:${cpuPct}%"></span></div>`;
+    }).join('');
+  }
+
+  // bench
+  const b = snap.bench.procs || [];
+  if (b.length === 0) {
+    document.getElementById('bench').innerHTML = '<div class="empty"><span class="pill gone">stopped</span> bench.py not running</div>';
+  } else {
+    document.getElementById('bench').innerHTML = b.map(p =>
+      `<div class="row"><span class="k">pid ${p.pid}</span>
+       <span class="v"><span class="pill active">running</span> ${p.etime} · ${p.pcpu.toFixed(1)}% CPU · ${p.rss_mb.toFixed(0)} MB</span></div>`
+    ).join('');
+  }
+
+  // files — show whichever file is newest, just the tail
+  const files = snap.bench.files || {};
+  const keys = Object.keys(files);
+  const tailEl = document.getElementById('files-tail');
+  const metaEl = document.getElementById('files-meta');
+  if (keys.length === 0) {
+    tailEl.textContent = '等待 bench 写入 progress.log / results.json …';
+    metaEl.textContent = '';
+  } else {
+    // pick most recently touched file
+    let best = null;
+    for (const k of keys) {
+      const f = files[k];
+      if (!f || f.error) continue;
+      if (!best || f.mtime > best.mtime) best = Object.assign({name:k}, f);
+    }
+    if (best) {
+      tailEl.textContent = best.tail || '(空文件)';
+      tailEl.scrollTop = tailEl.scrollHeight;
+      metaEl.textContent = `· ${best.name} · ${(best.size/1024).toFixed(1)} KB · ${fmtAgo(best.mtime)}`;
+    } else {
+      tailEl.textContent = keys.map(k => `${k}: ${files[k].error || '?'}`).join('\n');
+    }
+  }
+}
+tick(); setInterval(tick, 2000);
+
+// ─── chat ──────────────────────────────────────────────
+const chatLog = document.getElementById('chat-log');
+const chatModel = document.getElementById('chat-model');
+const chatInput = document.getElementById('chat-input');
+const chatSend = document.getElementById('chat-send');
+const chatThink = document.getElementById('chat-think');
+const chatStats = document.getElementById('chat-stats');
+let seenModels = new Set();
+let chatBusy = false;
+let abortCtl = null;
+
+async function refreshModelList(){
+  try {
+    const r = await fetch('http://127.0.0.1:11434/api/tags');
+    const d = await r.json();
+    const names = (d.models||[]).map(m=>m.name).sort();
+    const newSet = new Set(names);
+    if (newSet.size === seenModels.size && [...newSet].every(x=>seenModels.has(x))) return;
+    seenModels = newSet;
+    const cur = chatModel.value;
+    chatModel.innerHTML = names.map(n=>`<option value="${n}">${n}</option>`).join('');
+    if (cur && names.includes(cur)) chatModel.value = cur;
+  } catch(e){}
+}
+refreshModelList(); setInterval(refreshModelList, 5000);
+
+function addBubble(role, text=''){
+  if (chatLog.querySelector('.empty')) chatLog.innerHTML='';
+  const wrap = document.createElement('div');
+  wrap.style.cssText = 'margin:8px 0;';
+  const label = document.createElement('div');
+  label.style.cssText = `font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:2px;`;
+  label.textContent = role;
+  const body = document.createElement('div');
+  body.style.cssText = `white-space:pre-wrap;word-break:break-word;color:${role==='you'?'var(--accent)':'var(--txt)'};`;
+  body.textContent = text;
+  wrap.appendChild(label); wrap.appendChild(body);
+  chatLog.appendChild(wrap);
+  chatLog.scrollTop = chatLog.scrollHeight;
+  return body;
+}
+
+async function sendChat(){
+  if (chatBusy) { abortCtl && abortCtl.abort(); return; }
+  const text = chatInput.value.trim();
+  if (!text) return;
+  const model = chatModel.value;
+  if (!model){ alert('先加载一个模型'); return; }
+  chatInput.value='';
+  addBubble('you', text);
+  const out = addBubble(model, '');
+  chatBusy = true; chatSend.textContent = '停止';
+  chatStats.textContent = '⏳ 等待首 token …';
+  const t0 = performance.now(); let ttft = null; let tokCount = 0;
+  abortCtl = new AbortController();
+  try {
+    const resp = await fetch('/api/chat', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({model, prompt:text, think: chatThink.checked}),
+      signal: abortCtl.signal,
+    });
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = '';
+    while (true){
+      const {done, value} = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, {stream:true});
+      let idx;
+      while ((idx = buf.indexOf('\n\n')) !== -1) {
+        const frame = buf.slice(0, idx).trim();
+        buf = buf.slice(idx+2);
+        if (!frame.startsWith('data:')) continue;
+        try {
+          const obj = JSON.parse(frame.slice(5).trim());
+          if (obj.error){ out.textContent += '\n[error] '+obj.error; break; }
+          if (obj.response){
+            if (ttft===null){ ttft = performance.now()-t0; chatStats.textContent = `首 token ${(ttft/1000).toFixed(2)}s ·  生成中…`; }
+            out.textContent += obj.response;
+            tokCount += 1;
+            chatLog.scrollTop = chatLog.scrollHeight;
+          }
+          if (obj.done){
+            const wall = (performance.now()-t0)/1000;
+            const evalTok = obj.eval_count || tokCount;
+            const evalDur = (obj.eval_duration||0)/1e9;
+            const toks = evalDur>0 ? (evalTok/evalDur).toFixed(2) : '?';
+            chatStats.textContent = `✅ ${evalTok} tok · gen ${toks} t/s · ttft ${ttft?(ttft/1000).toFixed(2):'?'}s · wall ${wall.toFixed(1)}s`;
+          }
+        } catch(e){}
+      }
+    }
+  } catch(e){
+    if (e.name !== 'AbortError') out.textContent += '\n[error] '+e.message;
+    else chatStats.textContent = '⏹ 已停止';
+  } finally {
+    chatBusy = false; chatSend.textContent='发送'; abortCtl = null;
+  }
+}
+chatSend.addEventListener('click', sendChat);
+chatInput.addEventListener('keydown', e=>{
+  if (e.key==='Enter' && !e.shiftKey){ e.preventDefault(); sendChat(); }
+});
+document.getElementById('chat-clear').addEventListener('click', ()=>{
+  chatLog.innerHTML = '<div class="empty" style="color:var(--muted);font-style:italic;">选个模型，发一条消息试试 →</div>';
+  chatStats.textContent = '';
+});
+
+// ─── multi-turn chat with context ───────────────────────────
+const cxLog = document.getElementById('cx-log');
+const cxModel = document.getElementById('cx-model');
+const cxInput = document.getElementById('cx-input');
+const cxSend = document.getElementById('cx-send');
+const cxThink = document.getElementById('cx-think');
+const cxStats = document.getElementById('cx-stats');
+const cxTurns = document.getElementById('cx-turns');
+let cxHistory = [];  // [{role, content}]
+let cxBusy = false;
+let cxAbort = null;
+
+function cxSyncModels(){
+  // piggyback on existing seenModels populated by refreshModelList()
+  const names = [...seenModels].sort();
+  const cur = cxModel.value;
+  if (cxModel.options.length === names.length && [...cxModel.options].every(o=>names.includes(o.value))) return;
+  cxModel.innerHTML = names.map(n=>`<option value="${n}">${n}</option>`).join('');
+  if (cur && names.includes(cur)) cxModel.value = cur;
+}
+setInterval(cxSyncModels, 1500); cxSyncModels();
+
+function cxAddBubble(role, text=''){
+  if (cxLog.querySelector('.empty')) cxLog.innerHTML='';
+  const wrap = document.createElement('div');
+  wrap.style.cssText = 'margin:8px 0;';
+  const label = document.createElement('div');
+  label.style.cssText = `font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:2px;`;
+  label.textContent = role;
+  const body = document.createElement('div');
+  body.style.cssText = `white-space:pre-wrap;word-break:break-word;color:${role==='you'?'var(--accent)':'var(--txt)'};`;
+  body.textContent = text;
+  wrap.appendChild(label); wrap.appendChild(body);
+  cxLog.appendChild(wrap);
+  cxLog.scrollTop = cxLog.scrollHeight;
+  return body;
+}
+function cxUpdateTurns(){
+  const userTurns = cxHistory.filter(m=>m.role==='user').length;
+  cxTurns.textContent = `${userTurns} 轮 · ${cxHistory.length} 消息在记忆里`;
+}
+
+async function cxSendChat(){
+  if (cxBusy){ cxAbort && cxAbort.abort(); return; }
+  const text = cxInput.value.trim();
+  if (!text) return;
+  const model = cxModel.value;
+  if (!model){ alert('先加载一个模型'); return; }
+  cxInput.value='';
+  cxAddBubble('you', text);
+  cxHistory.push({role:'user', content:text});
+  const out = cxAddBubble(model, '');
+  cxBusy = true; cxSend.textContent='停止';
+  cxStats.textContent = '⏳ 等待首 token …';
+  const t0 = performance.now(); let ttft = null; let tokCount = 0;
+  let assistantText = '';
+  cxAbort = new AbortController();
+  try {
+    const resp = await fetch('/api/chat_ctx', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({model, messages: cxHistory, think: cxThink.checked}),
+      signal: cxAbort.signal,
+    });
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = '';
+    while (true){
+      const {done, value} = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, {stream:true});
+      let idx;
+      while ((idx = buf.indexOf('\n\n')) !== -1){
+        const frame = buf.slice(0, idx).trim();
+        buf = buf.slice(idx+2);
+        if (!frame.startsWith('data:')) continue;
+        try {
+          const obj = JSON.parse(frame.slice(5).trim());
+          if (obj.error){ out.textContent += '\n[error] '+obj.error; break; }
+          // /api/chat streams as {message: {role, content}}
+          const piece = (obj.message && obj.message.content) || obj.response || '';
+          if (piece){
+            if (ttft===null){ ttft = performance.now()-t0; cxStats.textContent = `首 token ${(ttft/1000).toFixed(2)}s · 生成中…`; }
+            assistantText += piece;
+            out.textContent = assistantText;
+            tokCount += 1;
+            cxLog.scrollTop = cxLog.scrollHeight;
+          }
+          if (obj.done){
+            const wall = (performance.now()-t0)/1000;
+            const evalTok = obj.eval_count || tokCount;
+            const evalDur = (obj.eval_duration||0)/1e9;
+            const toks = evalDur>0 ? (evalTok/evalDur).toFixed(2) : '?';
+            cxStats.textContent = `✅ ${evalTok} tok · gen ${toks} t/s · ttft ${ttft?(ttft/1000).toFixed(2):'?'}s · wall ${wall.toFixed(1)}s`;
+          }
+        } catch(e){}
+      }
+    }
+    if (assistantText) cxHistory.push({role:'assistant', content: assistantText});
+    cxUpdateTurns();
+  } catch(e){
+    if (e.name !== 'AbortError') out.textContent += '\n[error] '+e.message;
+    else cxStats.textContent = '⏹ 已停止';
+  } finally {
+    cxBusy = false; cxSend.textContent='发送'; cxAbort = null;
+  }
+}
+cxSend.addEventListener('click', cxSendChat);
+cxInput.addEventListener('keydown', e=>{
+  if (e.key==='Enter' && !e.shiftKey){ e.preventDefault(); cxSendChat(); }
+});
+document.getElementById('cx-clear').addEventListener('click', ()=>{
+  cxLog.innerHTML = '<div class="empty" style="color:var(--muted);font-style:italic;">多轮模式 · 模型会记住上一轮说过什么</div>';
+  cxStats.textContent = '';
+});
+document.getElementById('cx-reset').addEventListener('click', ()=>{
+  cxHistory = [];
+  cxUpdateTurns();
+  cxStats.textContent = '🧹 上下文已重置';
+});
+</script>
+</body>
+</html>

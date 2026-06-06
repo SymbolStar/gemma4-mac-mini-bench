@@ -1,0 +1,31 @@
+Source text chars: 581601  est tokens: 166171
+
+=== gemma4-e4b-q4  num_ctx=8192  target_input=6500 tok ===
+  mem before: 99.8%  swap: 27 MB
+  in=5709 out=505 ttft=23.5s prompt=246 t/s gen=16.66 t/s wall=54s mem=99.7% swap+=0MB
+
+=== gemma4-e4b-q4  num_ctx=16384  target_input=14500 tok ===
+  mem before: 99.7%  swap: 27 MB
+  in=12703 out=512 ttft=60.3s prompt=217 t/s gen=14.85 t/s wall=95s mem=99.7% swap+=0MB
+
+=== gemma4-e4b-q4  num_ctx=32768  target_input=30000 tok ===
+  mem before: 99.7%  swap: 27 MB
+  in=26275 out=479 ttft=142.5s prompt=187 t/s gen=12.72 t/s wall=180s mem=99.7% swap+=0MB
+
+=== gemma4-e4b-q4  num_ctx=65536  target_input=60000 tok ===
+  mem before: 99.7%  swap: 27 MB
+  in=52358 out=512 ttft=300.8s prompt=175 t/s gen=12.24 t/s wall=343s mem=99.8% swap+=0MB
+
+=== gemma4-12b-q4  num_ctx=8192  target_input=6500 tok ===
+  mem before: 99.8%  swap: 27 MB
+  in=5713 out=512 ttft=64.5s prompt=110 t/s gen=8.70 t/s wall=123s mem=100.0% swap+=0MB
+
+=== gemma4-12b-q4  num_ctx=16384  target_input=14500 tok ===
+  mem before: 100.0%  swap: 27 MB
+  in=12707 out=512 ttft=129.3s prompt=100 t/s gen=9.95 t/s wall=181s mem=99.9% swap+=0MB
+
+=== gemma4-12b-q4  num_ctx=32768  target_input=30000 tok ===
+  mem before: 99.9%  swap: 27 MB
+  in=26279 out=489 ttft=284.8s prompt=93 t/s gen=8.38 t/s wall=343s mem=100.0% swap+=0MB
+
+DONE. results written.
