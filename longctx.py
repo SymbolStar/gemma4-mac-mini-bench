@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from pathlib import Path
 """Long context scaling test for Gemma 4 on M4 Mac mini.
 
 Loads Sherlock Holmes (~108K words ≈ ~140K tokens), truncates to varying lengths
@@ -9,7 +10,7 @@ between runs because num_ctx is baked in at load time.
 import json, os, subprocess, time, urllib.request
 
 HOST = "http://127.0.0.1:11434"
-TEXT = open("/Volumes/DevDisk/kb/projects/gemma4-bench/sherlock.txt").read()
+TEXT = open(str(Path(__file__).parent / "sherlock.txt")).read()
 
 PROMPT_SUFFIX = "\n\n---\n以中文写一份这本书的结构化总结：1) 核心人物 3-5 个，2) 关键情节脉络（按时间序，6-10 条），3) 写作手法的两个最显著特点。每点 1-2 句话，不要展开。"
 
@@ -119,6 +120,6 @@ for model, num_ctx, target_in in CONFIGS:
         print(f"  FAILED: {e}")
         results.append({"model": model, "num_ctx": num_ctx, "error": str(e)})
 
-with open("/Volumes/DevDisk/kb/projects/gemma4-bench/longctx-results.json","w") as f:
+with open(str(Path(__file__).parent / "data" / "longctx-results.json"),"w") as f:
     json.dump(results, f, indent=2, ensure_ascii=False)
 print("\nDONE. results written.")

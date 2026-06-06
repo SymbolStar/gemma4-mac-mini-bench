@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 PORT = 8766
-BENCH_DIR = Path("/Volumes/DevDisk/kb/projects/gemma4-bench")
+BENCH_DIR = Path(__file__).resolve().parent.parent
 OLLAMA = "http://127.0.0.1:11434"
 
 INDEX_HTML = open(Path(__file__).parent / "index.html").read() if (Path(__file__).parent / "index.html").exists() else "<h1>missing index.html</h1>"

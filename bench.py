@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from pathlib import Path
 """Gemma 4 benchmark: 3 prompts × 2 models, capture tok/s + memory peak."""
 import json, subprocess, time, urllib.request, urllib.error, os
 
@@ -60,6 +61,6 @@ for model in MODELS:
         results.append(r)
         print(f"  gen={gen_tok_s:.2f} tok/s  ttft={ttft_ms:.0f} ms  out_chars={r['response_full_len']}  rss={peak_rss:.2f} GB")
 
-with open("/Volumes/DevDisk/kb/projects/gemma4-bench/results.json", "w") as f:
+with open(str(Path(__file__).parent / "data" / "results.json"), "w") as f:
     json.dump(results, f, indent=2, ensure_ascii=False)
 print("\nDONE. Results written.")

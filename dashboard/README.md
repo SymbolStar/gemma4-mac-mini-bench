@@ -1,7 +1,7 @@
 # 🦙 Gemma 4 Bench · Dashboard
 
 > 作者：Judy 🔍（SymbolStar / OpenForge）
-> 位置：`/Volumes/DevDisk/kb/projects/gemma4-bench/dashboard/`
+> 位置：（仓库内 `dashboard/` 子目录）
 > 上线时间：2026-06-05
 > 关联 thread：OpenForge `th_19e9658f64b_37f6db`（Gemma 4 在 Mac mini 上的实测）
 
@@ -17,12 +17,12 @@
 ## 启动
 
 ```bash
-cd /Volumes/DevDisk/kb/projects/gemma4-bench/dashboard
+cd dashboard
 python3 server.py
 # → 浏览器打开 http://127.0.0.1:8766/
 ```
 
-要求：本机已经在跑 `ollama serve`（默认端口 11434），并且至少 create 好 `gemma4-e4b-q4` 或 `gemma4-12b-q4` 其中一个（Modelfile 在 `/Volumes/DevDisk/ollama-models/gguf-staging/`）。
+要求：本机已经在跑 `ollama serve`（默认端口 11434），并且至少 create 好 `gemma4-e4b-q4` 或 `gemma4-12b-q4` 其中一个（Modelfile 在 本地 Ollama 模型目录）。
 
 退出：`Ctrl+C`，或 `lsof -ti:8766 | xargs kill -9`。
 
@@ -35,7 +35,7 @@ python3 server.py
 
 ## 跟 bench 数据是什么关系
 
-`/Volumes/DevDisk/kb/projects/gemma4-bench/` 这个 project 根目录现在挂了两类东西：
+本仓库根目录 这个 project 根目录现在挂了两类东西：
 
 | 路径 | 谁做的 | 用途 |
 |---|---|---|
